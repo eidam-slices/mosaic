@@ -40,7 +40,7 @@ dependencies {
 }
 
 def zigDownload = tasks.register('zigDownload', ZigDownloadTask) {
-	version = '0.15.1'
+	version = '0.16.0'
 	outputDir = layout.buildDirectory.dir('zig')
 }
 

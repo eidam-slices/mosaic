@@ -1,4 +1,5 @@
 const std = @import("std");
+const builtin = @import("builtin");
 
 pub fn build(b: *std.Build) !void {
 	const javaHeaders = b.option([]const u8, "javah", "Path to generated Java headers") orelse {
@@ -8,7 +9,11 @@ pub fn build(b: *std.Build) !void {
 	};
 
 	// The Windows builds create a .lib file in the lib/ directory which we don't need.
-	const deleteLib = b.addRemoveDirTree(.{ .cwd_relative = b.getInstallPath(.prefix, "lib") });
+	const installLib = b.getInstallPath(.prefix, "lib");
+	const deleteLib = switch (builtin.os.tag) {
+		.windows => b.addSystemCommand(&.{"cmd", "/C", "rmdir", "/S", "/Q", installLib}),
+		else => b.addSystemCommand(&.{"rm", "-rf", installLib}),
+	};
 	b.getInstallStep().dependOn(&deleteLib.step);
 
 	setupMosaicTarget(b, &deleteLib.step, javaHeaders, .linux, .aarch64, "com/jakewharton/mosaic/tty/jni/aarch64");
@@ -36,12 +41,12 @@ fn setupMosaicTarget(b: *std.Build, step: *std.Build.Step, headers: []const u8, 
 		}),
 	});
 
-	lib.linkLibC();
+	lib.root_module.link_libc = true;
 
-	lib.addIncludePath(b.path("src/commonMain/c"));
-	lib.addIncludePath(b.path(headers));
-	lib.addIncludePath(b.path("src/jvmMain/include/share"));
-	lib.addIncludePath(
+	lib.root_module.addIncludePath(b.path("src/commonMain/c"));
+	lib.root_module.addIncludePath(b.path(headers));
+	lib.root_module.addIncludePath(b.path("src/jvmMain/include/share"));
+	lib.root_module.addIncludePath(
 		switch (tag) {
 			.windows => b.path("src/jvmMain/include/windows"),
 			else => b.path("src/jvmMain/include/unix"),
@@ -49,7 +54,7 @@ fn setupMosaicTarget(b: *std.Build, step: *std.Build.Step, headers: []const u8, 
 	);
 
 	// TODO Tree-walk these two dirs for all C files.
-	lib.addCSourceFiles(.{
+	lib.root_module.addCSourceFiles(.{
 		.files = &.{
 			"src/commonMain/c/mosaic-streams-posix.c",
 			"src/commonMain/c/mosaic-streams-windows.c",
