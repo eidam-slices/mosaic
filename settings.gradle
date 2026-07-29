@@ -41,3 +41,5 @@ includeBuild('build-support') {
 		substitute module('com.jakewharton.mosaic.build:gradle-plugin') using project(':')
 	}
 }
+
+include 'local-testing'
