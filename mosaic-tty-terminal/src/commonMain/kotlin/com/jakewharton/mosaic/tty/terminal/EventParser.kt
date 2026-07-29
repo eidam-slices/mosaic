@@ -281,6 +281,26 @@ public class EventParser(
 					val delimiter =
 						buffer.indexOfOrDefault(';'.code.toByte(), b3Index, finalIndex, finalIndex)
 					val number = buffer.parseIntDigits(b3Index, delimiter, orElse = { break@error })
+
+					// xterm modifyOtherKeys protocol support:
+					// CSI 27 ; modifiers ; codepoint ~
+					if (number == 27 && delimiter != finalIndex) {
+						val modifierStart = delimiter + 1
+						val modifierDelimiter = buffer.indexOfOrDefault(';'.code.toByte(), modifierStart, finalIndex, finalIndex)
+
+						val modifiers = buffer.parseIntDigits(modifierStart, modifierDelimiter, orElse = { break@error }) - 1
+
+						if (modifierDelimiter != finalIndex) {
+							val codepointStart = modifierDelimiter + 1
+							val keyCodepoint = buffer.parseIntDigits(codepointStart, finalIndex, orElse = { break@error })
+
+							return KeyboardEvent(
+								codepoint = keyCodepoint,
+								modifiers = modifiers
+							)
+						}
+					}
+
 					val codepoint = when (number) {
 						2 -> KeyboardEvent.Insert
 						3 -> KeyboardEvent.Delete
